@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8" />
-<title>20칸 사진 이름 변경기 (즉시 시작)</title>
+<title>20칸 사진 이름 변경기</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -16,11 +16,9 @@
   }
   h1 { margin: 0 0 6px; color: #4a3f8c; }
   p.desc { color: #666; margin-top: 0; }
-
   .notice {
     background: #fff3cd; border: 1px solid #ffe69c; color: #856404;
-    padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;
-    font-size: 14px;
+    padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 14px;
   }
   .tips {
     background: #e7f3ff; border: 1px solid #b6d7ff; color: #084298;
@@ -28,11 +26,9 @@
     font-size: 13px; line-height: 1.6;
   }
   .tips b { color: #052e6c; }
-
   .controls {
     display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
-    margin-bottom: 20px; padding: 14px;
-    background: #f7f7fb; border-radius: 10px;
+    margin-bottom: 20px; padding: 14px; background: #f7f7fb; border-radius: 10px;
   }
   .controls label { font-weight: 600; color: #555; }
   .folder-input {
@@ -54,50 +50,31 @@
   .btn-secondary { background: #95a5a6; color: #fff; }
   .btn-secondary:hover:not(:disabled) { background: #7f8c8d; }
   button:disabled { opacity: .5; cursor: not-allowed; }
-
   .grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 12px;
-    padding: 16px;
-    border: 3px dashed transparent;
-    border-radius: 12px;
-    transition: all .2s;
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 12px; padding: 16px;
+    border: 3px dashed transparent; border-radius: 12px; transition: all .2s;
   }
   @media (max-width: 900px) { .grid { grid-template-columns: repeat(4, 1fr); } }
   @media (max-width: 600px) { .grid { grid-template-columns: repeat(3, 1fr); } }
-
   .slot {
-    aspect-ratio: 1 / 1;
-    border: 2px dashed #b8b0e0;
-    border-radius: 12px;
-    background: #fafbff;
-    position: relative;
-    cursor: grab;
-    transition: all .2s;
-    overflow: hidden;
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
+    aspect-ratio: 1 / 1; border: 2px dashed #b8b0e0; border-radius: 12px;
+    background: #fafbff; position: relative; cursor: grab;
+    transition: all .2s; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
   .slot:hover { border-color: #764ba2; background: #f0ecff; }
   .slot.filled { border-style: solid; border-color: #764ba2; background: #fff; }
   .slot.dragover {
-    border-color: #f39c12 !important;
-    background: #fff8e6 !important;
-    transform: scale(1.04);
-    box-shadow: 0 0 0 3px rgba(243, 156, 18, .3);
+    border-color: #f39c12 !important; background: #fff8e6 !important;
+    transform: scale(1.04); box-shadow: 0 0 0 3px rgba(243, 156, 18, .3);
   }
   .slot.dragging { opacity: 0.4; transform: scale(0.95); }
-  .slot.drop-file {
-    border-color: #27ae60 !important;
-    background: #e8f8f0 !important;
-  }
-
+  .slot.drop-file { border-color: #27ae60 !important; background: #e8f8f0 !important; }
   .slot .label {
     position: absolute; top: 6px; left: 6px;
     background: rgba(118, 75, 162, .9); color: #fff;
-    padding: 3px 10px; border-radius: 6px;
-    font-weight: 700; font-size: 14px; z-index: 2;
+    padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 14px; z-index: 2;
   }
   .slot .remove-btn {
     position: absolute; top: 6px; right: 6px;
@@ -109,48 +86,30 @@
   }
   .slot.filled .remove-btn { display: flex; }
   .slot .remove-btn:hover { background: #c0392b; }
-
-  .slot .placeholder {
-    text-align: center; color: #aaa; padding: 10px;
-    pointer-events: none;
-  }
+  .slot .placeholder { text-align: center; color: #aaa; padding: 10px; pointer-events: none; }
   .slot .placeholder .icon { font-size: 32px; }
   .slot .placeholder .text { font-size: 12px; margin-top: 4px; }
-
   .slot img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-
   .slot .original-name {
     position: absolute; bottom: 0; left: 0; right: 0;
     background: rgba(0,0,0,.6); color: #fff;
-    font-size: 11px; padding: 3px 6px;
-    text-align: center; word-break: break-all;
-    pointer-events: none;
+    font-size: 11px; padding: 3px 6px; text-align: center; word-break: break-all; pointer-events: none;
   }
-
   .status {
     margin-top: 16px; padding: 10px 14px;
-    background: #f0ecff; border-radius: 8px;
-    color: #4a3f8c; font-size: 14px;
+    background: #f0ecff; border-radius: 8px; color: #4a3f8c; font-size: 14px;
   }
   .slot input[type="file"] { display: none; }
-
   .drop-overlay {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(39, 174, 96, .15);
-    border: 4px dashed #27ae60;
-    z-index: 9999;
-    display: none;
-    align-items: center; justify-content: center;
+    background: rgba(39, 174, 96, .15); border: 4px dashed #27ae60;
+    z-index: 9999; display: none; align-items: center; justify-content: center;
     pointer-events: none;
   }
   .drop-overlay.active { display: flex; }
   .drop-overlay .big-text {
-    background: rgba(255,255,255,.95);
-    padding: 24px 48px;
-    border-radius: 16px;
-    font-size: 24px;
-    font-weight: 700;
-    color: #27ae60;
+    background: rgba(255,255,255,.95); padding: 24px 48px; border-radius: 16px;
+    font-size: 24px; font-weight: 700; color: #27ae60;
     box-shadow: 0 10px 40px rgba(0,0,0,.2);
   }
 </style>
@@ -158,21 +117,18 @@
 <body>
 <div class="container">
   <h1>📸 20칸 사진 이름 변경기</h1>
-  <p class="desc">파일을 바로 드래그해서 시작하세요. 폴더 선택은 나중에 해도 됩니다.</p>
-
+  <p class="desc">파일을 바로 드래그해서 시작하세요. 폴더 선택은 완료 시점에 하면 됩니다.</p>
   <div class="notice" id="notice" style="display:none;">
-    ⚠️ <b>Chrome, Edge</b> 브라우저에서만 '완료 폴더 생성' 기능이 작동합니다. (ZIP 다운로드는 모든 브라우저 가능)
+    ️ <b>Chrome, Edge</b> 브라우저에서만 '완료 폴더 생성' 기능이 작동합니다. (ZIP 다운로드는 모든 브라우저 가능)
   </div>
-
   <div class="tips">
     💡 <b>사용 팁</b><br>
-    • <b>폴더 선 없이 바로 시작 가능!</b> 사진을 이 창에 드래그해서 놓으세요.<br>
+    • <b>폴더 선택 없이 바로 시작!</b> 사진을 이 창에 드래그해서 놓으세요.<br>
     • 채워진 칸을 <b>다른 칸으로 드래그</b>하면 순서가 바뀝니다.<br>
-    • 완료 시 <b>'완료 폴더 생성'</b>(Chrome/Edge) 또는 <b>'ZIP 다운로드'</b>(모든 브라우저) 선택 가능.
+    • 완료 시 <b>'완료 폴더 생성'</b>(저장 위치 선택) 또는 <b>'ZIP 다운로드'</b> 선택 가능.
   </div>
-
   <div class="controls">
-    <button class="btn-primary" id="selectFolderBtn">📂 원본 폴더 선택 (선택)</button>
+    <button class="btn-primary" id="selectFolderBtn">📂 원본 폴더에서 불러오기 (선택)</button>
     <label>완료 폴더명:
       <input type="text" id="completeFolderName" class="folder-input" value="완료" />
     </label>
@@ -182,40 +138,32 @@
     <button class="btn-danger" id="clearAllBtn">🗑️ 전체 초기화</button>
     <span style="margin-left:auto; color:#888; font-size:13px;" id="countLabel">0 / 20 장</span>
   </div>
-
   <div class="grid" id="grid"></div>
   <div class="status" id="status">💡 지금 바로 사진 파일을 이 창에 드래그해서 놓으세요!</div>
   <input type="file" id="addFilesInput" accept="image/*" multiple hidden />
 </div>
-
 <div class="drop-overlay" id="dropOverlay">
   <div class="big-text">📥 여기에 사진을 놓으세요</div>
 </div>
 
 <script>
-const SLOT_NAMES = [
-  '1', '2', '3', '4',
-  '4-1', '4-2', '4-3', '4-4',
-  '5', '6', '7', '8', '9',
-  '10', '11', '12', '13', '14', '15', '16'
-];
-
-const grid         = document.getElementById('grid');
-const selectBtn    = document.getElementById('selectFolderBtn');
-const applyBtn     = document.getElementById('applyBtn');
+const SLOT_NAMES = ['1','2','3','4','4-1','4-2','4-3','4-4','5','6','7','8','9','10','11','12','13','14','15','16'];
+const grid = document.getElementById('grid');
+const selectBtn = document.getElementById('selectFolderBtn');
+const applyBtn = document.getElementById('applyBtn');
 const downloadZipBtn = document.getElementById('downloadZipBtn');
-const addFilesBtn  = document.getElementById('addFilesBtn');
-const addFilesInput= document.getElementById('addFilesInput');
-const clearAllBtn  = document.getElementById('clearAllBtn');
-const statusEl     = document.getElementById('status');
-const countLabel   = document.getElementById('countLabel');
-const noticeEl     = document.getElementById('notice');
+const addFilesBtn = document.getElementById('addFilesBtn');
+const addFilesInput = document.getElementById('addFilesInput');
+const clearAllBtn = document.getElementById('clearAllBtn');
+const statusEl = document.getElementById('status');
+const countLabel = document.getElementById('countLabel');
+const noticeEl = document.getElementById('notice');
 const completeFolderInput = document.getElementById('completeFolderName');
-const dropOverlay  = document.getElementById('dropOverlay');
+const dropOverlay = document.getElementById('dropOverlay');
 
 let dirHandle = null;
 let slots = SLOT_NAMES.map(() => null);
-let hideOverlayTimer = null; // ★ 오버레이 숨김 타이머
+let hideOverlayTimer = null;
 
 if (!window.showDirectoryPicker) {
   noticeEl.style.display = 'block';
@@ -223,7 +171,6 @@ if (!window.showDirectoryPicker) {
   applyBtn.disabled = true;
 }
 
-// ========== 전체 화면 드래그 앤 드롭 (수정됨) ==========
 window.addEventListener('dragenter', (e) => {
   e.preventDefault();
   if (Array.from(e.dataTransfer.types).includes('Files')) {
@@ -231,45 +178,33 @@ window.addEventListener('dragenter', (e) => {
     dropOverlay.classList.add('active');
   }
 });
-
 window.addEventListener('dragleave', (e) => {
   e.preventDefault();
-  // relatedTarget이 null이거나 document 바깥이면 실제로 창을 나간 것
   if (!e.relatedTarget || e.relatedTarget === document.documentElement) {
     dropOverlay.classList.remove('active');
   }
 });
-
 window.addEventListener('dragover', (e) => {
   e.preventDefault();
-  // dragover가 계속 발생하면 오버레이 유지, 300ms 없으면 숨김 (폴백)
   clearTimeout(hideOverlayTimer);
-  hideOverlayTimer = setTimeout(() => {
-    dropOverlay.classList.remove('active');
-  }, 300);
+  hideOverlayTimer = setTimeout(() => dropOverlay.classList.remove('active'), 300);
 });
-
 window.addEventListener('drop', (e) => {
   e.preventDefault();
   clearTimeout(hideOverlayTimer);
   dropOverlay.classList.remove('active');
-
   const files = e.dataTransfer.files;
   if (!files || files.length === 0) return;
-
   const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
   if (imageFiles.length === 0) {
     statusEl.textContent = '⚠️ 이미지 파일만 추가할 수 있습니다.';
     return;
   }
-
   const targetSlot = e.target.closest('.slot');
   const startIdx = targetSlot ? Number(targetSlot.dataset.idx) : 0;
-
   fillSlotsFrom(startIdx, imageFiles);
 });
 
-// ========== 그리드 생성 ==========
 function buildGrid() {
   grid.innerHTML = '';
   SLOT_NAMES.forEach((name, idx) => {
@@ -287,43 +222,34 @@ function buildGrid() {
       <input type="file" accept="image/*" />
     `;
     grid.appendChild(slot);
-
     slot.addEventListener('click', (e) => {
       if (e.target.classList.contains('remove-btn')) return;
       slot.querySelector('input[type="file"]').click();
     });
-
     slot.querySelector('input[type="file"]').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (file) setSlot(idx, file, null, file.name);
       e.target.value = '';
     });
-
     slot.querySelector('.remove-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       clearSlot(idx);
     });
-
     slot.addEventListener('dragstart', (e) => {
       if (!slots[idx]) { e.preventDefault(); return; }
       slot.classList.add('dragging');
       e.dataTransfer.setData('text/slot-idx', String(idx));
       e.dataTransfer.effectAllowed = 'move';
     });
-
     slot.addEventListener('dragend', () => {
       slot.classList.remove('dragging');
-      document.querySelectorAll('.slot').forEach(s => {
-        s.classList.remove('dragover', 'drop-file');
-      });
+      document.querySelectorAll('.slot').forEach(s => s.classList.remove('dragover', 'drop-file'));
     });
-
     slot.addEventListener('dragover', (e) => {
       e.preventDefault();
       e.stopPropagation();
       const isFile = Array.from(e.dataTransfer.types).includes('Files');
       const isSlotMove = e.dataTransfer.types.includes('text/slot-idx');
-
       if (isFile) {
         slot.classList.add('drop-file');
         e.dataTransfer.dropEffect = 'copy';
@@ -332,20 +258,16 @@ function buildGrid() {
         e.dataTransfer.dropEffect = 'move';
       }
     });
-
     slot.addEventListener('dragleave', (e) => {
       e.stopPropagation();
       slot.classList.remove('dragover', 'drop-file');
     });
-
     slot.addEventListener('drop', (e) => {
       e.preventDefault();
       e.stopPropagation();
       slot.classList.remove('dragover', 'drop-file');
-
       const files = e.dataTransfer.files;
       const slotIdxStr = e.dataTransfer.getData('text/slot-idx');
-
       if (files && files.length > 0) {
         const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
         fillSlotsFrom(idx, imageFiles);
@@ -410,7 +332,6 @@ function renderSlot(idx) {
   const placeholder = slot.querySelector('.placeholder');
   let img = slot.querySelector('img');
   let origLabel = slot.querySelector('.original-name');
-
   if (data) {
     slot.classList.add('filled');
     if (!img) { img = document.createElement('img'); slot.appendChild(img); }
@@ -434,14 +355,12 @@ function updateUI() {
   const filled = slots.filter(s => s !== null).length;
   countLabel.textContent = `${filled} / 20 장`;
   downloadZipBtn.disabled = filled === 0;
-  applyBtn.disabled = filled === 0 || !dirHandle;
-
-  if (filled === 0) statusEl.textContent = '💡 지금 바로 사진 파일을 이 창에 드래그해서 놓으세요!';
-  else if (!dirHandle) statusEl.textContent = `✅ ${filled}장 준비됨. '원본 폴더 택' 후 완료 폴더 생성, 또는 ZIP 다운로드 가능.`;
+  applyBtn.disabled = filled === 0;
+  if (filled === 0) statusEl.textContent = ' 지금 바로 사진 파일을 이 창에 드래그해서 놓으세요!';
+  else if (!dirHandle) statusEl.textContent = `✅ ${filled}장 준비됨. '완료 폴더 생성'을 누르면 저장 위치를 선택할 수 있습니다.`;
   else statusEl.textContent = `✅ ${filled}장 준비됨. '완료 폴더 생성' 또는 'ZIP 다운로드' 선택.`;
 }
 
-// ========== 폴더 선택 ==========
 selectBtn.addEventListener('click', async () => {
   if (!window.showDirectoryPicker) return;
   try {
@@ -460,7 +379,6 @@ async function loadFolder() {
   slots.forEach(s => { if (s && s.url) URL.revokeObjectURL(s.url); });
   slots = SLOT_NAMES.map(() => null);
   statusEl.textContent = '📂 폴더 읽는 중...';
-
   const imageFiles = [];
   for await (const entry of dirHandle.values()) {
     if (entry.kind === 'file') {
@@ -479,7 +397,6 @@ async function loadFolder() {
   statusEl.textContent = `✅ ${imageFiles.length}개 파일을 불러왔습니다. 드래그로 순서를 조정하세요.`;
 }
 
-// ========== 파일 추가 ==========
 addFilesBtn.addEventListener('click', () => addFilesInput.click());
 addFilesInput.addEventListener('change', async (e) => {
   const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
@@ -488,7 +405,6 @@ addFilesInput.addEventListener('change', async (e) => {
   e.target.value = '';
 });
 
-// ========== 전체 초기화 ==========
 clearAllBtn.addEventListener('click', () => {
   if (!confirm('모든 칸을 비울까요?')) return;
   slots.forEach((s, i) => {
@@ -499,79 +415,46 @@ clearAllBtn.addEventListener('click', () => {
   updateUI();
 });
 
-// ========== ZIP 다운로드 ==========
-downloadZipBtn.addEventListener('click', async () => {
-  const filledSlots = slots.filter(s => s !== null);
-  if (!filledSlots.length) return;
-
-  if (!window.JSZip) {
-    statusEl.textContent = ' ZIP 라이브러리 로딩 중...';
-    await new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
-      script.onload = resolve;
-      script.onerror = reject;
-      document.head.appendChild(script);
-    });
-  }
-
-  downloadZipBtn.disabled = true;
-  statusEl.textContent = '📦 ZIP 파일 만드는 중...';
-
-  try {
-    const zip = new JSZip();
-    for (let idx = 0; idx < slots.length; idx++) {
-      const slot = slots[idx];
-      if (!slot) continue;
-      const ext = getExt(slot.file.name);
-      const newName = `${SLOT_NAMES[idx]}.${ext}`;
-      zip.file(newName, await slot.file.arrayBuffer());
-    }
-    const blob = await zip.generateAsync({ type: 'blob' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'renamed_photos.zip'; a.click();
-    URL.revokeObjectURL(url);
-    statusEl.textContent = '✅ ZIP 다운로드 완료!';
-  } catch (err) {
-    alert('오류 발생: ' + err.message);
-    statusEl.textContent = '❌ 오류가 발생했습니다.';
-  } finally {
-    downloadZipBtn.disabled = false;
-  }
-});
-
-// ========== 완료 폴더 생성 ==========
 applyBtn.addEventListener('click', async () => {
-  if (!dirHandle) { alert('먼저 원본 폴더를 선택해주세요.'); return; }
   const filledSlots = slots.filter(s => s !== null);
   if (!filledSlots.length) { alert('채워진 칸이 없습니다.'); return; }
-
-  const completeFolderName = completeFolderInput.value.trim() || '완료';
   const newNames = new Set();
   for (let idx = 0; idx < slots.length; idx++) {
     const slot = slots[idx];
     if (!slot) continue;
     const newName = `${SLOT_NAMES[idx]}.${getExt(slot.file.name)}`;
     if (newNames.has(newName.toLowerCase())) {
-      alert(`이름 충돌: ${newName}`);
+      alert(`이름 충돌: ${newName}\n같은 이름이 두 번 이상 사용될 수 없습니다.`);
       return;
     }
     newNames.add(newName.toLowerCase());
   }
-
+  const completeFolderName = completeFolderInput.value.trim() || '완료';
   const summary = filledSlots.map((s) => {
     const idx = slots.indexOf(s);
     return `${s.originalName} → ${SLOT_NAMES[idx]}.${getExt(s.file.name)}`;
   }).join('\n');
-
-  if (!confirm(`${filledSlots.length}개 파일을 '${completeFolderName}' 폴더에 저장합니다.\n\n${summary}\n\n계속하시겠습니까?\n(원본 폴더의 파일은 변경되지 않습니다)`)) return;
-
+  let targetDirHandle = dirHandle;
+  if (!targetDirHandle) {
+    if (!window.showDirectoryPicker) {
+      alert('이 브라우저는 폴더 생성을 지원하지 않습니다. ZIP 다운로드를 이용해주세요.');
+      return;
+    }
+    if (!confirm(`'${completeFolderName}' 폴더를 만들 위치를 선택합니다.\n\n다음 화면에서 폴더를 선택하면, 그 폴더 안에 '${completeFolderName}' 하위 폴더가 생성됩니다.\n\n변경 내용:\n${summary}\n\n계속하시겠습니까?`)) return;
+    try {
+      targetDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    } catch (err) {
+      if (err.name === 'AbortError') { statusEl.textContent = '❌ 폴더 선택이 취소되었습니다.'; return; }
+      alert('폴더 선택 오류: ' + err.message);
+      return;
+    }
+  } else {
+    if (!confirm(`선택된 폴더 안에 '${completeFolderName}' 폴더를 생성합니다.\n\n변경 내용:\n${summary}\n\n계속하시겠습니까?\n(원본 파일은 변경되지 않습니다)`)) return;
+  }
   applyBtn.disabled = true;
   statusEl.textContent = `📁 '${completeFolderName}' 폴더 생성 중...`;
-
   try {
-    const completeDirHandle = await dirHandle.getDirectoryHandle(completeFolderName, { create: true });
+    const completeDirHandle = await targetDirHandle.getDirectoryHandle(completeFolderName, { create: true });
     let copiedCount = 0;
     for (let idx = 0; idx < slots.length; idx++) {
       const slot = slots[idx];
@@ -593,6 +476,44 @@ applyBtn.addEventListener('click', async () => {
   } finally {
     applyBtn.disabled = false;
     updateUI();
+  }
+});
+
+downloadZipBtn.addEventListener('click', async () => {
+  const filledSlots = slots.filter(s => s !== null);
+  if (!filledSlots.length) return;
+  if (!window.JSZip) {
+    statusEl.textContent = '📦 ZIP 라이브러리 로딩 중...';
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  downloadZipBtn.disabled = true;
+  statusEl.textContent = ' ZIP 파일 만드는 중...';
+  try {
+    const zip = new JSZip();
+    for (let idx = 0; idx < slots.length; idx++) {
+      const slot = slots[idx];
+      if (!slot) continue;
+      const ext = getExt(slot.file.name);
+      const newName = `${SLOT_NAMES[idx]}.${ext}`;
+      zip.file(newName, await slot.file.arrayBuffer());
+    }
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'renamed_photos.zip'; a.click();
+    URL.revokeObjectURL(url);
+    statusEl.textContent = '✅ ZIP 다운로드 완료!';
+  } catch (err) {
+    alert('오류 발생: ' + err.message);
+    statusEl.textContent = '❌ 오류가 발생했습니다.';
+  } finally {
+    downloadZipBtn.disabled = false;
   }
 });
 
