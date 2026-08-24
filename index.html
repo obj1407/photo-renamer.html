@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8" />
-<title>20칸 사진 이름 변경기 (완료 폴더 생성)</title>
+<title>20칸 사진 이름 변경기 (즉시 시작)</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -47,6 +47,8 @@
   .btn-primary:hover:not(:disabled) { background: #5e3a85; }
   .btn-success { background: #27ae60; color: #fff; }
   .btn-success:hover:not(:disabled) { background: #229954; }
+  .btn-info { background: #3498db; color: #fff; }
+  .btn-info:hover:not(:disabled) { background: #2980b9; }
   .btn-danger { background: #e74c3c; color: #fff; }
   .btn-danger:hover:not(:disabled) { background: #c0392b; }
   .btn-secondary { background: #95a5a6; color: #fff; }
@@ -57,6 +59,14 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 12px;
+    padding: 16px;
+    border: 3px dashed transparent;
+    border-radius: 12px;
+    transition: all .2s;
+  }
+  .grid.drag-active {
+    border-color: #27ae60;
+    background: #f0fff4;
   }
   @media (max-width: 900px) { .grid { grid-template-columns: repeat(4, 1fr); } }
   @media (max-width: 600px) { .grid { grid-template-columns: repeat(3, 1fr); } }
@@ -130,38 +140,64 @@
     color: #4a3f8c; font-size: 14px;
   }
   .slot input[type="file"] { display: none; }
+
+  .drop-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(39, 174, 96, .15);
+    border: 4px dashed #27ae60;
+    z-index: 9999;
+    display: none;
+    align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .drop-overlay.active { display: flex; }
+  .drop-overlay .big-text {
+    background: rgba(255,255,255,.95);
+    padding: 24px 48px;
+    border-radius: 16px;
+    font-size: 24px;
+    font-weight: 700;
+    color: #27ae60;
+    box-shadow: 0 10px 40px rgba(0,0,0,.2);
+  }
 </style>
 </head>
 <body>
 <div class="container">
   <h1>📸 20칸 사진 이름 변경기</h1>
-  <p class="desc">원본 폴더는 그대로 유지되고, 새 이름의 파일들이 <b>완료 폴더</b>에 저장됩니다.</p>
+  <p class="desc">파일을 바로 드래그해서 시작하세요. 폴더 선택은 나중에 해도 됩니다.</p>
 
   <div class="notice" id="notice" style="display:none;">
-    ⚠️ <b>Chrome, Edge</b> 브라우저에서만 작동합니다.
+    ⚠️ <b>Chrome, Edge</b> 브라우저에서만 '완료 폴더 생성' 기능이 작동합니다. (ZIP 다운로드는 모든 브라우저 가능)
   </div>
 
   <div class="tips">
     💡 <b>사용 팁</b><br>
-    • 원본 폴더의 파일은 <b>절대 삭제되지 않습니다</b>.<br>
-    • 드래그로 순서를 배치한 후 <b>'완료 폴더 생성'</b>을 누르면 새 폴더에 새 이름으로 저장됩니다.<br>
-    • 완료 폴더 이름은 자유롭게 변경할 수 있습니다 (기본값: <b>완료</b>).
+    • <b>폴더 선택 없이 바로 시작 가능!</b> 사진을 이 창에 드래그해서 놓으세요.<br>
+    • 채워진 칸을 <b>다른 칸으로 드래그</b>하면 순서가 바뀝니다.<br>
+    • 완료 시 <b>'완료 폴더 생성'</b>(Chrome/Edge) 또는 <b>'ZIP 다운로드'</b>(모든 브라우저) 선택 가능.
   </div>
 
   <div class="controls">
-    <button class="btn-primary" id="selectFolderBtn">📂 원본 폴더 선택</button>
+    <button class="btn-primary" id="selectFolderBtn">📂 원본 폴더 선택 (선택)</button>
     <label>완료 폴더명:
       <input type="text" id="completeFolderName" class="folder-input" value="완료" />
     </label>
     <button class="btn-success" id="applyBtn" disabled>✅ 완료 폴더 생성</button>
+    <button class="btn-info" id="downloadZipBtn" disabled>📦 ZIP 다운로드</button>
     <button class="btn-secondary" id="addFilesBtn">➕ 파일 추가</button>
     <button class="btn-danger" id="clearAllBtn">🗑️ 전체 초기화</button>
     <span style="margin-left:auto; color:#888; font-size:13px;" id="countLabel">0 / 20 장</span>
   </div>
 
   <div class="grid" id="grid"></div>
-  <div class="status" id="status">💡 '원본 폴더 선택'을 눌러 시작하세요. 원본 파일은 안전합니다.</div>
+  <div class="status" id="status">💡 지금 바로 사진 파일을 이 창에 드래그해서 놓으세요!</div>
   <input type="file" id="addFilesInput" accept="image/*" multiple hidden />
+</div>
+
+<!-- 전체 화면 드롭 오버레이 -->
+<div class="drop-overlay" id="dropOverlay">
+  <div class="big-text">📥 여기에 사진을 놓으세요</div>
 </div>
 
 <script>
@@ -175,6 +211,7 @@ const SLOT_NAMES = [
 const grid         = document.getElementById('grid');
 const selectBtn    = document.getElementById('selectFolderBtn');
 const applyBtn     = document.getElementById('applyBtn');
+const downloadZipBtn = document.getElementById('downloadZipBtn');
 const addFilesBtn  = document.getElementById('addFilesBtn');
 const addFilesInput= document.getElementById('addFilesInput');
 const clearAllBtn  = document.getElementById('clearAllBtn');
@@ -182,15 +219,62 @@ const statusEl     = document.getElementById('status');
 const countLabel   = document.getElementById('countLabel');
 const noticeEl     = document.getElementById('notice');
 const completeFolderInput = document.getElementById('completeFolderName');
+const dropOverlay  = document.getElementById('dropOverlay');
 
 let dirHandle = null;
-let slots = SLOT_NAMES.map(() => null); // { file, url, originalName, handle }
+let slots = SLOT_NAMES.map(() => null);
 
 if (!window.showDirectoryPicker) {
   noticeEl.style.display = 'block';
   selectBtn.disabled = true;
-  statusEl.textContent = '❌ 이 브라우저는 지원하지 않습니다. Chrome 또는 Edge를 사용해주세요.';
+  applyBtn.disabled = true;
 }
+
+// ---------- 전체 화면 드래그 앤 드롭 ----------
+let dragCounter = 0;
+
+window.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  if (Array.from(e.dataTransfer.types).includes('Files')) {
+    dragCounter++;
+    dropOverlay.classList.add('active');
+  }
+});
+
+window.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  dragCounter--;
+  if (dragCounter <= 0) {
+    dragCounter = 0;
+    dropOverlay.classList.remove('active');
+  }
+});
+
+window.addEventListener('dragover', (e) => {
+  e.preventDefault();
+});
+
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragCounter = 0;
+  dropOverlay.classList.remove('active');
+
+  const files = e.dataTransfer.files;
+  if (!files || files.length === 0) return;
+
+  const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+  if (imageFiles.length === 0) {
+    statusEl.textContent = '⚠️ 이미지 파일만 추가할 수 있습니다.';
+    return;
+  }
+
+  // 드롭 위치가 특정 슬롯 위인지 확인
+  const targetSlot = e.target.closest('.slot');
+  const startIdx = targetSlot ? Number(targetSlot.dataset.idx) : 0;
+
+  fillSlotsFrom(startIdx, imageFiles);
+  statusEl.textContent = `✅ ${imageFiles.length}개 파일을 추가했습니다.`;
+});
 
 // ---------- 그리드 생성 ----------
 function buildGrid() {
@@ -246,6 +330,7 @@ function buildGrid() {
 
     slot.addEventListener('dragover', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       const isFile = Array.from(e.dataTransfer.types).includes('Files');
       const isSlotMove = e.dataTransfer.types.includes('text/slot-idx');
 
@@ -258,12 +343,14 @@ function buildGrid() {
       }
     });
 
-    slot.addEventListener('dragleave', () => {
+    slot.addEventListener('dragleave', (e) => {
+      e.stopPropagation();
       slot.classList.remove('dragover', 'drop-file');
     });
 
     slot.addEventListener('drop', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       slot.classList.remove('dragover', 'drop-file');
 
       const files = e.dataTransfer.files;
@@ -284,9 +371,11 @@ function buildGrid() {
 
 function fillSlotsFrom(startIdx, files) {
   let currentIdx = startIdx;
+  let addedCount = 0;
   for (const file of files) {
     if (slots[currentIdx] === null) {
       setSlot(currentIdx, file, null, file.name);
+      addedCount++;
     } else {
       const nextEmpty = slots.findIndex((s, i) => s === null && i > currentIdx);
       if (nextEmpty === -1) {
@@ -295,10 +384,14 @@ function fillSlotsFrom(startIdx, files) {
       }
       setSlot(nextEmpty, file, null, file.name);
       currentIdx = nextEmpty;
+      addedCount++;
       continue;
     }
     currentIdx++;
     if (currentIdx >= slots.length) break;
+  }
+  if (addedCount > 0) {
+    statusEl.textContent = `✅ ${addedCount}개 파일을 추가했습니다.`;
   }
 }
 
@@ -361,16 +454,21 @@ function renderSlot(idx) {
 function updateUI() {
   const filled = slots.filter(s => s !== null).length;
   countLabel.textContent = `${filled} / 20 장`;
+  downloadZipBtn.disabled = filled === 0;
+
+  // 폴더 생성 버튼은 폴더가 선택되었을 때만 활성화
   applyBtn.disabled = filled === 0 || !dirHandle;
 
   if (filled === 0) {
-    statusEl.textContent = '💡 \'원본 폴더 선택\'을 눌러 시작하세요. 원본 파일은 안전합니다.';
+    statusEl.textContent = '💡 지금 바로 사진 파일을 이 창에 드래그해서 놓으세요!';
+  } else if (!dirHandle) {
+    statusEl.textContent = `✅ ${filled}장 준비됨. '원본 폴더 선택' 후 완료 폴더 생성, 또는 ZIP 다운로드 가능.`;
   } else {
-    statusEl.textContent = `✅ ${filled}장 준비됨. '완료 폴더 생성'을 누르면 새 폴더에 저장됩니다.`;
+    statusEl.textContent = `✅ ${filled}장 준비됨. '완료 폴더 생성' 또는 'ZIP 다운로드' 선택.`;
   }
 }
 
-// ---------- 폴더 선택 ----------
+// ---------- 폴더 선택 (선택사항) ----------
 selectBtn.addEventListener('click', async () => {
   if (!window.showDirectoryPicker) return;
   try {
@@ -382,6 +480,11 @@ selectBtn.addEventListener('click', async () => {
 });
 
 async function loadFolder() {
+  if (!confirm('현재 칸의 내용을 비우고 폴더의 파일을 불러올까요?')) {
+    dirHandle = null;
+    return;
+  }
+
   slots.forEach(s => { if (s && s.url) URL.revokeObjectURL(s.url); });
   slots = SLOT_NAMES.map(() => null);
 
@@ -405,10 +508,10 @@ async function loadFolder() {
   });
 
   updateUI();
-  statusEl.textContent = `✅ ${imageFiles.length}개 파일을 불러왔습니다. 드래그로 순서를 조정하고 '완료 폴더 생성'을 누르세요.`;
+  statusEl.textContent = `✅ ${imageFiles.length}개 파일을 불러왔습니다. 드래그로 순서를 조정하세요.`;
 }
 
-// ---------- 파일 추가 ----------
+// ---------- 파일 추가 버튼 ----------
 addFilesBtn.addEventListener('click', () => addFilesInput.click());
 addFilesInput.addEventListener('change', async (e) => {
   const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
@@ -428,6 +531,54 @@ clearAllBtn.addEventListener('click', () => {
   updateUI();
 });
 
+// ---------- ZIP 다운로드 ----------
+downloadZipBtn.addEventListener('click', async () => {
+  const filledSlots = slots.filter(s => s !== null);
+  if (!filledSlots.length) return;
+
+  // 동적 로드 JSZip
+  if (!window.JSZip) {
+    statusEl.textContent = '📦 ZIP 라이브러리 로딩 중...';
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+
+  downloadZipBtn.disabled = true;
+  statusEl.textContent = '📦 ZIP 파일 만드는 중...';
+
+  try {
+    const zip = new JSZip();
+    for (let idx = 0; idx < slots.length; idx++) {
+      const slot = slots[idx];
+      if (!slot) continue;
+      const ext = getExt(slot.file.name);
+      const newName = `${SLOT_NAMES[idx]}.${ext}`;
+      const buf = await slot.file.arrayBuffer();
+      zip.file(newName, buf);
+    }
+
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'renamed_photos.zip';
+    a.click();
+    URL.revokeObjectURL(url);
+
+    statusEl.textContent = '✅ ZIP 다운로드 완료!';
+  } catch (err) {
+    alert('오류 발생: ' + err.message);
+    statusEl.textContent = '❌ 오류가 발생했습니다.';
+  } finally {
+    downloadZipBtn.disabled = false;
+  }
+});
+
 // ---------- 완료 폴더 생성 ----------
 applyBtn.addEventListener('click', async () => {
   if (!dirHandle) { alert('먼저 원본 폴더를 선택해주세요.'); return; }
@@ -440,7 +591,6 @@ applyBtn.addEventListener('click', async () => {
 
   const completeFolderName = completeFolderInput.value.trim() || '완료';
 
-  // 이름 충돌 체크
   const newNames = new Set();
   for (let idx = 0; idx < slots.length; idx++) {
     const slot = slots[idx];
@@ -455,7 +605,7 @@ applyBtn.addEventListener('click', async () => {
     newNames.add(newName.toLowerCase());
   }
 
-  const summary = filledSlots.map((s, i) => {
+  const summary = filledSlots.map((s) => {
     const idx = slots.indexOf(s);
     const ext = getExt(s.file.name);
     return `${s.originalName} → ${SLOT_NAMES[idx]}.${ext}`;
@@ -469,7 +619,6 @@ applyBtn.addEventListener('click', async () => {
   statusEl.textContent = `📁 '${completeFolderName}' 폴더 생성 중...`;
 
   try {
-    // 완료 폴더 생성 (이미 있으면 에러)
     let completeDirHandle;
     try {
       completeDirHandle = await dirHandle.getDirectoryHandle(completeFolderName, { create: true });
@@ -477,7 +626,6 @@ applyBtn.addEventListener('click', async () => {
       throw new Error(`'${completeFolderName}' 폴더를 생성할 수 없습니다: ${err.message}`);
     }
 
-    // 각 슬롯의 파일을 새 이름으로 복사
     let copiedCount = 0;
     for (let idx = 0; idx < slots.length; idx++) {
       const slot = slots[idx];
@@ -497,12 +645,13 @@ applyBtn.addEventListener('click', async () => {
       copiedCount++;
     }
 
-    statusEl.textContent = `✅ 완료! '${completeFolderName}' 폴더에 ${copiedCount}개 파일이 저장되었습니다. 원본 폴더는 그대로 유지됩니다.`;
+    statusEl.textContent = `✅ 완료! '${completeFolderName}' 폴더에 ${copiedCount}개 파일이 저장되었습니다.`;
   } catch (err) {
     alert('오류 발생: ' + err.message);
     statusEl.textContent = '❌ 오류가 발생했습니다.';
   } finally {
     applyBtn.disabled = false;
+    updateUI();
   }
 });
 
