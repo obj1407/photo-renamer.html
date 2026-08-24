@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8" />
-<title>20칸 사진 이름 변경기 (폴더 직접 편집)</title>
+<title>20칸 사진 이름 변경기 (드래그 강화)</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -22,14 +22,18 @@
     padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;
     font-size: 14px;
   }
+  .tips {
+    background: #e7f3ff; border: 1px solid #b6d7ff; color: #084298;
+    padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;
+    font-size: 13px; line-height: 1.6;
+  }
+  .tips b { color: #052e6c; }
 
   .controls {
     display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
     margin-bottom: 20px; padding: 14px;
     background: #f7f7fb; border-radius: 10px;
   }
-  .controls label { font-weight: 600; color: #555; }
-
   button {
     padding: 10px 18px; border: none; border-radius: 8px;
     font-size: 14px; font-weight: 600; cursor: pointer; transition: all .2s;
@@ -56,7 +60,7 @@
     border-radius: 12px;
     background: #fafbff;
     position: relative;
-    cursor: pointer;
+    cursor: grab;
     transition: all .2s;
     overflow: hidden;
     display: flex; flex-direction: column;
@@ -65,7 +69,20 @@
   .slot:hover { border-color: #764ba2; background: #f0ecff; }
   .slot.filled { border-style: solid; border-color: #764ba2; background: #fff; }
   .slot.changed { border-color: #27ae60; background: #f0fff4; }
-  .slot.dragover { border-color: #27ae60; background: #e8f8f0; transform: scale(1.02); }
+  .slot.dragover {
+    border-color: #f39c12 !important;
+    background: #fff8e6 !important;
+    transform: scale(1.04);
+    box-shadow: 0 0 0 3px rgba(243, 156, 18, .3);
+  }
+  .slot.dragging {
+    opacity: 0.4;
+    transform: scale(0.95);
+  }
+  .slot.drop-file {
+    border-color: #27ae60 !important;
+    background: #e8f8f0 !important;
+  }
 
   .slot .label {
     position: absolute; top: 6px; left: 6px;
@@ -87,17 +104,19 @@
 
   .slot .placeholder {
     text-align: center; color: #aaa; padding: 10px;
+    pointer-events: none;
   }
   .slot .placeholder .icon { font-size: 32px; }
   .slot .placeholder .text { font-size: 12px; margin-top: 4px; }
 
-  .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slot img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 
   .slot .original-name {
     position: absolute; bottom: 0; left: 0; right: 0;
     background: rgba(0,0,0,.6); color: #fff;
     font-size: 11px; padding: 3px 6px;
     text-align: center; word-break: break-all;
+    pointer-events: none;
   }
 
   .status {
@@ -111,10 +130,17 @@
 <body>
 <div class="container">
   <h1>📸 20칸 사진 이름 변경기</h1>
-  <p class="desc">폴더를 선택하면 사진이 자동으로 불러와집니다. 순서를 확인하고 <b>'폴더에 적용'</b>을 누르면 실제 폴더의 파일 이름이 바뀝니다.</p>
+  <p class="desc">드래그 앤 드롭으로 사진을 배치하고, 순서를 바꾼 뒤 폴더에 직접 적용하세요.</p>
 
   <div class="notice" id="notice" style="display:none;">
-    ⚠️ <b>Chrome, Edge</b> 브라우저에서만 작동합니다. Safari, Firefox는 지원하지 않습니다.
+    ⚠️ <b>Chrome, Edge</b> 브라우저에서만 폴더 직접 편집이 가능합니다.
+  </div>
+
+  <div class="tips">
+    💡 <b>사용 팁</b><br>
+    • 여러 사진을 <b>한 번에 드래그</b>해서 그리드 위에 놓으면 빈 칸부터 순서대로 자동 채워집니다.<br>
+    • 채워진 칸을 <b>다른 칸으로 드래그</b>하면 위치가 <b>바뀌거나 합쳐집니다</b>.<br>
+    • 폴더를 먼저 선택하면 파일이 자동으로 불러와집니다.
   </div>
 
   <div class="controls">
@@ -126,7 +152,7 @@
   </div>
 
   <div class="grid" id="grid"></div>
-  <div class="status" id="status">💡 '폴더 선택' 버튼을 눌러 사진이 있는 폴더를 선택하세요.</div>
+  <div class="status" id="status">💡 사진을 드래그해서 그리드에 놓거나, '폴더 선택'을 눌러 시작하세요.</div>
   <input type="file" id="addFilesInput" accept="image/*" multiple hidden />
 </div>
 
@@ -150,12 +176,12 @@ const noticeEl     = document.getElementById('notice');
 
 let dirHandle = null;
 let slots = SLOT_NAMES.map(() => null); // { file, url, originalName, handle }
+let dragSourceIdx = null; // 드래그 시작 슬롯 인덱스
 
 // 브라우저 지원 확인
 if (!window.showDirectoryPicker) {
   noticeEl.style.display = 'block';
   selectBtn.disabled = true;
-  statusEl.textContent = '❌ 이 브라우저는 폴더 직접 편집을 지원하지 않습니다. Chrome 또는 Edge를 사용해주세요.';
 }
 
 // ---------- 그리드 생성 ----------
@@ -165,17 +191,19 @@ function buildGrid() {
     const slot = document.createElement('div');
     slot.className = 'slot';
     slot.dataset.idx = idx;
+    slot.draggable = true; // ★ 드래그 가능
     slot.innerHTML = `
       <span class="label">${name}</span>
       <button class="remove-btn" title="삭제">×</button>
       <div class="placeholder">
         <div class="icon">＋</div>
-        <div class="text">클릭 또는 드래그</div>
+        <div class="text">드래그 또는 클릭</div>
       </div>
       <input type="file" accept="image/*" />
     `;
     grid.appendChild(slot);
 
+    // 클릭 → 파일 선택
     slot.addEventListener('click', (e) => {
       if (e.target.classList.contains('remove-btn')) return;
       slot.querySelector('input[type="file"]').click();
@@ -192,18 +220,102 @@ function buildGrid() {
       clearSlot(idx);
     });
 
+    // ★ 드래그 시작 (칸 이동용)
+    slot.addEventListener('dragstart', (e) => {
+      if (!slots[idx]) {
+        e.preventDefault();
+        return;
+      }
+      dragSourceIdx = idx;
+      slot.classList.add('dragging');
+      // 드래그 데이터로 슬롯 이동임을 표시
+      e.dataTransfer.setData('text/slot-idx', String(idx));
+      e.dataTransfer.effectAllowed = 'move';
+    });
+
+    slot.addEventListener('dragend', () => {
+      slot.classList.remove('dragging');
+      dragSourceIdx = null;
+      // 모든 슬롯의 dragover/drop-file 클래스 제거
+      document.querySelectorAll('.slot').forEach(s => {
+        s.classList.remove('dragover', 'drop-file');
+      });
+    });
+
+    // ★ 드래그 오버
     slot.addEventListener('dragover', (e) => {
       e.preventDefault();
-      slot.classList.add('dragover');
+      // 파일 드롭인지 슬롯 이동인지 확인
+      const isFile = Array.from(e.dataTransfer.types).includes('Files');
+      const isSlotMove = e.dataTransfer.types.includes('text/slot-idx');
+
+      if (isFile) {
+        slot.classList.add('drop-file');
+        e.dataTransfer.dropEffect = 'copy';
+      } else if (isSlotMove && Number(e.dataTransfer.getData('text/slot-idx')) !== idx) {
+        slot.classList.add('dragover');
+        e.dataTransfer.dropEffect = 'move';
+      }
     });
-    slot.addEventListener('dragleave', () => slot.classList.remove('dragover'));
+
+    slot.addEventListener('dragleave', () => {
+      slot.classList.remove('dragover', 'drop-file');
+    });
+
+    // ★ 드롭
     slot.addEventListener('drop', (e) => {
       e.preventDefault();
-      slot.classList.remove('dragover');
-      const file = e.dataTransfer.files[0];
-      if (file && file.type.startsWith('image/')) setSlot(idx, file, null, file.name);
+      slot.classList.remove('dragover', 'drop-file');
+
+      const files = e.dataTransfer.files;
+      const slotIdxStr = e.dataTransfer.getData('text/slot-idx');
+
+      if (files && files.length > 0) {
+        // 파일 드롭 → 이 칸부터 빈 칸에 순서대로 채우기
+        const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+        fillSlotsFrom(idx, imageFiles);
+      } else if (slotIdxStr !== '') {
+        // 슬롯 이동
+        const fromIdx = Number(slotIdxStr);
+        if (fromIdx !== idx) {
+          swapSlots(fromIdx, idx);
+        }
+      }
     });
   });
+}
+
+// ---------- 특정 인덱스부터 빈 칸에 파일 채우기 ----------
+function fillSlotsFrom(startIdx, files) {
+  let currentIdx = startIdx;
+  for (const file of files) {
+    // 현재 칸이 비어있으면 채우고, 아니면 다음 빈 칸 찾기
+    if (slots[currentIdx] === null) {
+      setSlot(currentIdx, file, null, file.name);
+    } else {
+      // 현재 칸이 차있으면 다음 빈 칸 찾기
+      const nextEmpty = slots.findIndex((s, i) => s === null && i > currentIdx);
+      if (nextEmpty === -1) {
+        statusEl.textContent = '⚠️ 20칸이 모두 차서 일부 파일은 추가되지 않았습니다.';
+        break;
+      }
+      setSlot(nextEmpty, file, null, file.name);
+      currentIdx = nextEmpty;
+      continue;
+    }
+    currentIdx++;
+    if (currentIdx >= slots.length) break;
+  }
+}
+
+// ---------- 두 슬롯 교환 ----------
+function swapSlots(fromIdx, toIdx) {
+  const temp = slots[toIdx];
+  slots[toIdx] = slots[fromIdx];
+  slots[fromIdx] = temp;
+  renderSlot(fromIdx);
+  renderSlot(toIdx);
+  updateUI();
 }
 
 // ---------- 슬롯 조작 ----------
@@ -232,7 +344,6 @@ function renderSlot(idx) {
 
   if (data) {
     slot.classList.add('filled');
-    // 원래 이름과 새 이름이 다르면 'changed' 클래스
     const ext = getExt(data.file.name);
     const newName = `${SLOT_NAMES[idx]}.${ext}`;
     if (data.originalName && data.originalName !== newName) {
@@ -264,13 +375,20 @@ function renderSlot(idx) {
 
 function updateUI() {
   const filled = slots.filter(s => s !== null).length;
-  const changed = slots.filter(s => s !== null && s.originalName && s.originalName !== `${SLOT_NAMES[slots.indexOf(s)]}.${getExt(s.file.name)}`).length;
+  let changed = 0;
+  slots.forEach((s, i) => {
+    if (s && s.originalName) {
+      const ext = getExt(s.file.name);
+      const newName = `${SLOT_NAMES[i]}.${ext}`;
+      if (s.originalName !== newName) changed++;
+    }
+  });
   countLabel.textContent = `${filled} / 20 장`;
   applyBtn.disabled = changed === 0 || !dirHandle;
 
   if (changed === 0) {
     statusEl.textContent = filled === 0
-      ? '💡 \'폴더 선택\' 버튼을 눌러 사진이 있는 폴더를 선택하세요.'
+      ? '💡 사진을 드래그해서 그리드에 놓거나, \'폴더 선택\'을 눌러 시작하세요.'
       : `✅ ${filled}장 불러옴. 변경할 내용이 없습니다.`;
   } else {
     statusEl.textContent = `🔄 ${changed}개 파일의 이름이 바뀔 예정. '폴더에 적용'을 누르면 실제 폴더에 반영됩니다.`;
@@ -289,7 +407,6 @@ selectBtn.addEventListener('click', async () => {
 });
 
 async function loadFolder() {
-  // 기존 슬롯 초기화
   slots.forEach(s => { if (s && s.url) URL.revokeObjectURL(s.url); });
   slots = SLOT_NAMES.map(() => null);
 
@@ -305,7 +422,6 @@ async function loadFolder() {
     }
   }
 
-  // 파일명 기준 자연 정렬
   imageFiles.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true, sensitivity: 'base' }));
 
   imageFiles.slice(0, 20).forEach((item, idx) => {
@@ -314,24 +430,15 @@ async function loadFolder() {
   });
 
   updateUI();
-  statusEl.textContent = `✅ ${imageFiles.length}개 파일을 불러왔습니다. 순서를 확인하고 '폴더에 적용'을 누르세요.`;
+  statusEl.textContent = `✅ ${imageFiles.length}개 파일을 불러왔습니다. 드래그로 순서를 조정하고 '폴더에 적용'을 누르세요.`;
 }
 
-// ---------- 파일 추가 (개별) ----------
+// ---------- 파일 추가 버튼 ----------
 addFilesBtn.addEventListener('click', () => addFilesInput.click());
 addFilesInput.addEventListener('change', async (e) => {
   const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
   if (!files.length) return;
-
-  for (const file of files) {
-    // 첫 번째 빈 칸 찾기
-    const emptyIdx = slots.findIndex(s => s === null);
-    if (emptyIdx === -1) {
-      alert('20칸이 모두 찼습니다.');
-      break;
-    }
-    setSlot(emptyIdx, file, null, file.name);
-  }
+  fillSlotsFrom(0, files);
   e.target.value = '';
 });
 
@@ -350,7 +457,6 @@ clearAllBtn.addEventListener('click', () => {
 applyBtn.addEventListener('click', async () => {
   if (!dirHandle) { alert('먼저 폴더를 선택해주세요.'); return; }
 
-  // 변경 계획 수립
   const changes = [];
   const newNames = new Set();
 
@@ -385,7 +491,6 @@ applyBtn.addEventListener('click', async () => {
   statusEl.textContent = '🔄 파일 이름 변경 중...';
 
   try {
-    // 1단계: 모든 파일 내용을 메모리에 보관
     const contents = [];
     for (const c of changes) {
       const buf = await c.slot.file.arrayBuffer();
@@ -397,18 +502,13 @@ applyBtn.addEventListener('click', async () => {
       });
     }
 
-    // 2단계: 원본 파일들 삭제
     for (const c of contents) {
       if (c.originalHandle) {
-        try {
-          await dirHandle.removeEntry(c.originalName);
-        } catch (err) {
-          console.warn('삭제 실패:', c.originalName, err);
-        }
+        try { await dirHandle.removeEntry(c.originalName); }
+        catch (err) { console.warn('삭제 실패:', c.originalName, err); }
       }
     }
 
-    // 3단계: 새 이름으로 저장
     for (const c of contents) {
       const newHandle = await dirHandle.getFileHandle(c.newName, { create: true });
       const writable = await newHandle.createWritable();
@@ -417,7 +517,7 @@ applyBtn.addEventListener('click', async () => {
     }
 
     statusEl.textContent = '✅ 완료! 폴더의 파일 이름이 변경되었습니다.';
-    await loadFolder(); // 폴더 다시 읽기
+    await loadFolder();
   } catch (err) {
     alert('오류 발생: ' + err.message);
     statusEl.textContent = '❌ 오류가 발생했습니다.';
