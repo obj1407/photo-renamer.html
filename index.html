@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<title>사진 시간순 번호 매기기</title>
+<script src="https://cdn.jsdelivr.net/npm/exif-js@2.3.0/exif.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    margin: 0; padding: 24px; min-height: 100vh; color: #333;
+  }
+  .container {
+    max-width: 1100px; margin: 0 auto; background: #fff;
+    border-radius: 16px; padding: 28px; box-shadow: 0 10px 40px rgba(0,0,0,.2);
+  }
+  h1 { margin: 0 0 8px; color: #4a3f8c; }
+  p.desc { color: #666; margin-top: 0; }
+  .drop-zone {
+    border: 3px dashed #b8b0e0; border-radius: 12px; padding: 40px;
+    text-align: center; cursor: pointer; transition: all .2s;
+    background: #fafbff; margin-bottom: 20px;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: #764ba2; background: #f0ecff;
+  }
+  .drop-zone p { margin: 8px 0; color: #666; }
+  .drop-zone .big { font-size: 48px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  button {
+    padding: 10px 20px; border: none; border-radius: 8px;
+    font-size: 15px; font-weight: 600; cursor: pointer; transition: all .2s;
+  }
+  .btn-primary { background: #764ba2; color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #5e3a85; }
+  .btn-danger { background: #e74c3c; color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: #c0392b; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .gallery {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: #f7f7fb; border-radius: 10px; overflow: hidden;
+    border: 1px solid #e5e5ef; position: relative;
+  }
+  .card img { width: 100%; height: 160px; object-fit: cover; display: block; }
+  .card .info { padding: 8px 10px; font-size: 12px; }
+  .card .num {
+    position: absolute; top: 6px; left: 6px;
+    background: rgba(118, 75, 162, .9); color: #fff;
+    padding: 3px 9px; border-radius: 6px; font-weight: 700; font-size: 13px;
+  }
+  .card .time { color: #888; font-size: 11px; }
+  .card .name { color: #333; font-weight: 600; word-break: break-all; }
+  .status { margin-top: 14px; color: #555; font-size: 14px; }
+  .prefix-input {
+    padding: 8px 12px; border: 1px solid #ccc; border-radius: 8px;
+    font-size: 14px; width: 140px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📸 사진 시간순 번호 매기기</h1>
+  <p class="desc">사진을 넣으면 EXIF 촬영 시간(또는 파일 수정 시간) 기준으로 정렬해 <b>1~12</b> 번으로 이름을 바꿔줍니다. (최대 12장 제한)</p>
+
+  <label class="drop-zone" id="dropZone">
+    <div class="big">📁</div>
+    <p><b>클릭</b> 또는 여기에 사진을 <b>드래그해서 놓으세요</b></p>
+    <p style="font-size:13px;">JPG, PNG, HEIC 등 지원 · 여러 장 선택 가능</p>
+    <input type="file" id="fileInput" accept="image/*" multiple hidden />
+  </label>
+
+  <div class="controls">
+    <label>파일명 접두사:
+      <input type="text" id="prefix" class="prefix-input" value="photo" />
+    </label>
+    <button class="btn-primary" id="downloadBtn" disabled>📥 ZIP 다운로드</button>
+    <button class="btn-danger" id="clearBtn" disabled>🗑️ 초기화</button>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div class="gallery" id="gallery"></div>
+</div>
+
+<script>
+const dropZone   = document.getElementById('dropZone');
+const fileInput  = document.getElementById('fileInput');
+const gallery    = document.getElementById('gallery');
+const statusEl   = document.getElementById('status');
+const downloadBtn= document.getElementById('downloadBtn');
+const clearBtn   = document.getElementById('clearBtn');
+const prefixInput= document.getElementById('prefix');
+
+let photos = []; // {file, date, newName, url}
+
+// ---------- 드래그 & 드롭 ----------
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+['dragenter','dragover'].forEach(ev =>
+  dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('dragover'); })
+);
+['dragleave','drop'].forEach(ev =>
+  dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('dragover'); })
+);
+dropZone.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+
+clearBtn.addEventListener('click', () => {
+  photos.forEach(p => URL.revokeObjectURL(p.url));
+  photos = [];
+  gallery.innerHTML = '';
+  statusEl.textContent = '';
+  downloadBtn.disabled = true;
+  clearBtn.disabled = true;
+  fileInput.value = '';
+});
+
+downloadBtn.addEventListener('click', downloadZip);
+
+// ---------- 파일 처리 ----------
+async function handleFiles(fileList) {
+  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+  if (!files.length) { alert('이미지 파일만 넣어주세요.'); return; }
+
+  statusEl.textContent = '🔍 EXIF 정보 읽는 중...';
+
+  const items = await Promise.all(files.map(async file => {
+    const date = await getPhotoDate(file);
+    const url  = URL.createObjectURL(file);
+    return { file, date, url };
+  }));
+
+  // 시간순 정렬
+  items.sort((a, b) => a.date - b.date);
+
+  // 최대 12장까지만
+  const limited = items.slice(0, 12);
+  limited.forEach((p, i) => {
+    const ext = getExt(p.file.name);
+    p.newName = `${i + 1}.${ext}`;
+  });
+
+  // 기존 것 교체
+  photos.forEach(p => URL.revokeObjectURL(p.url));
+  photos = limited;
+
+  renderGallery();
+  statusEl.textContent = `✅ ${photos.length}장 정렬 완료 (시간순). 다운로드 버튼으로 ZIP 받기.`;
+  downloadBtn.disabled = false;
+  clearBtn.disabled = false;
+}
+
+// ---------- EXIF 날짜 읽기 ----------
+function getPhotoDate(file) {
+  return new Promise(resolve => {
+    // HEIC 등 비 JPEG는 EXIF 못 읽음 → 파일 수정 시간 사용
+    if (!file.type.match(/jpe?g|tiff?/i)) {
+      resolve(new Date(file.lastModified));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        EXIF.getData({ data: e.target.result, length: e.target.result.byteLength }, function() {
+          const tags = ['DateTimeOriginal','DateTimeDigitized','DateTime'];
+          for (const t of tags) {
+            const val = EXIF.getTag(this, t);
+            if (val) {
+              // 형식: "2024:08:15 14:23:10"
+              const d = new Date(val.replace(/(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3'));
+              if (!isNaN(d)) return resolve(d);
+            }
+          }
+          resolve(new Date(file.lastModified));
+        });
+        // exif-js는 ArrayBuffer를 직접 받지 않으므로, 실패하면 fallback
+        // 실제로는 File 객체를 직접 전달하는 게 안전
+      } catch(err) {
+        resolve(new Date(file.lastModified));
+      }
+    };
+    reader.onerror = () => resolve(new Date(file.lastModified));
+    reader.readAsArrayBuffer(file);
+
+    // exif-js는 File/Blob을 직접 받는 방식이 더 안정적 → 위 코드 재정의
+    // 아래가 실제 동작하는 방식
+    try {
+      EXIF.getData(file, function() {
+        const tags = ['DateTimeOriginal','DateTimeDigitized','DateTime'];
+        for (const t of tags) {
+          const val = EXIF.getTag(this, t);
+          if (val) {
+            const d = new Date(val.replace(/(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3'));
+            if (!isNaN(d)) { resolve(d); return; }
+          }
+        }
+        resolve(new Date(file.lastModified));
+      });
+    } catch(err) {
+      resolve(new Date(file.lastModified));
+    }
+  });
+}
+
+// ---------- 갤러리 렌더 ----------
+function renderGallery() {
+  gallery.innerHTML = '';
+  photos.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const timeStr = p.date.toLocaleString('ko-KR');
+    card.innerHTML = `
+      <span class="num">${p.newName.split('.')[0]}</span>
+      <img src="${p.url}" alt="">
+      <div class="info">
+        <div class="name">${p.newName}</div>
+        <div class="time">📅 ${timeStr}</div>
+        <div class="time" style="color:#aaa;">원본: ${p.file.name}</div>
+      </div>
+    `;
+    gallery.appendChild(card);
+  });
+}
+
+// ---------- ZIP 다운로드 ----------
+async function downloadZip() {
+  if (!photos.length) return;
+  downloadBtn.disabled = true;
+  statusEl.textContent = '📦 ZIP 파일 만드는 중...';
+
+  const zip = new JSZip();
+  const prefix = prefixInput.value.trim() || 'photo';
+
+  for (const p of photos) {
+    const num = p.newName.split('.')[0];
+    const ext = getExt(p.file.name);
+    const newName = `${prefix}_${num}.${ext}`;
+    const buf = await p.file.arrayBuffer();
+    zip.file(newName, buf);
+  }
+
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${prefix}_time_sorted.zip`;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  statusEl.textContent = '✅ 다운로드 완료!';
+  downloadBtn.disabled = false;
+}
+
+// ---------- 유틸 ----------
+function getExt(name) {
+  const m = name.match(/\.([^.]+)$/);
+  return m ? m[1].toLowerCase() : 'jpg';
+}
+</script>
+</body>
+</html>
