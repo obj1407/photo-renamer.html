@@ -35,6 +35,10 @@
     padding: 8px 12px; border: 1px solid #ccc; border-radius: 8px;
     font-size: 14px; width: 140px;
   }
+  .checkbox-label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; color: #555; cursor: pointer;
+  }
   button {
     padding: 10px 18px; border: none; border-radius: 8px;
     font-size: 14px; font-weight: 600; cursor: pointer; transition: all .2s;
@@ -117,20 +121,24 @@
 <body>
 <div class="container">
   <h1>📸 20칸 사진 이름 변경기</h1>
-  <p class="desc">파일을 바로 드래그해서 시작하세요. 폴더 선택은 완료 시점에 하면 됩니다.</p>
+  <p class="desc">파일을 바로 드래그해서 시작하세요. 완료 시 원본 파일을 삭제할 수 있습니다.</p>
   <div class="notice" id="notice" style="display:none;">
-    ️ <b>Chrome, Edge</b> 브라우저에서만 '완료 폴더 생성' 기능이 작동합니다. (ZIP 다운로드는 모든 브라우저 가능)
+    ⚠️ <b>Chrome, Edge</b> 브라우저에서만 '완료 폴더 생성' 기능이 작동합니다. (ZIP 다운로드는 모든 브라우저 가능)
   </div>
   <div class="tips">
-    💡 <b>사용 팁</b><br>
+     <b>사용 팁</b><br>
     • <b>폴더 선택 없이 바로 시작!</b> 사진을 이 창에 드래그해서 놓으세요.<br>
     • 채워진 칸을 <b>다른 칸으로 드래그</b>하면 순서가 바뀝니다.<br>
-    • 완료 시 <b>'완료 폴더 생성'</b>(저장 위치 선택) 또는 <b>'ZIP 다운로드'</b> 선택 가능.
+    • ✅ <b>'원본 삭제'</b> 체크 시 완료 폴더 생성 후 원본 파일이 자동 삭제됩니다.
   </div>
   <div class="controls">
     <button class="btn-primary" id="selectFolderBtn">📂 원본 폴더에서 불러오기 (선택)</button>
     <label>완료 폴더명:
       <input type="text" id="completeFolderName" class="folder-input" value="완료" />
+    </label>
+    <label class="checkbox-label">
+      <input type="checkbox" id="deleteOriginal" checked />
+      <span>완료 후 원본 삭제</span>
     </label>
     <button class="btn-success" id="applyBtn" disabled>✅ 완료 폴더 생성</button>
     <button class="btn-info" id="downloadZipBtn" disabled>📦 ZIP 다운로드</button>
@@ -139,7 +147,7 @@
     <span style="margin-left:auto; color:#888; font-size:13px;" id="countLabel">0 / 20 장</span>
   </div>
   <div class="grid" id="grid"></div>
-  <div class="status" id="status">💡 지금 바로 사진 파일을 이 창에 드래그해서 놓으세요!</div>
+  <div class="status" id="status"> 지금 바로 사진 파일을 이 창에 드래그해서 놓으세요!</div>
   <input type="file" id="addFilesInput" accept="image/*" multiple hidden />
 </div>
 <div class="drop-overlay" id="dropOverlay">
@@ -159,6 +167,7 @@ const statusEl = document.getElementById('status');
 const countLabel = document.getElementById('countLabel');
 const noticeEl = document.getElementById('notice');
 const completeFolderInput = document.getElementById('completeFolderName');
+const deleteOriginalCheck = document.getElementById('deleteOriginal');
 const dropOverlay = document.getElementById('dropOverlay');
 
 let dirHandle = null;
@@ -171,6 +180,13 @@ if (!window.showDirectoryPicker) {
   applyBtn.disabled = true;
 }
 
+// 오버레이 숨김 함수 (중복 호출 방지)
+function hideOverlay() {
+  dropOverlay.classList.remove('active');
+  clearTimeout(hideOverlayTimer);
+}
+
+// 전체 화면 드래그 앤 드롭
 window.addEventListener('dragenter', (e) => {
   e.preventDefault();
   if (Array.from(e.dataTransfer.types).includes('Files')) {
@@ -181,18 +197,17 @@ window.addEventListener('dragenter', (e) => {
 window.addEventListener('dragleave', (e) => {
   e.preventDefault();
   if (!e.relatedTarget || e.relatedTarget === document.documentElement) {
-    dropOverlay.classList.remove('active');
+    hideOverlay();
   }
 });
 window.addEventListener('dragover', (e) => {
   e.preventDefault();
   clearTimeout(hideOverlayTimer);
-  hideOverlayTimer = setTimeout(() => dropOverlay.classList.remove('active'), 300);
+  hideOverlayTimer = setTimeout(hideOverlay, 300);
 });
 window.addEventListener('drop', (e) => {
   e.preventDefault();
-  clearTimeout(hideOverlayTimer);
-  dropOverlay.classList.remove('active');
+  hideOverlay();
   const files = e.dataTransfer.files;
   if (!files || files.length === 0) return;
   const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
@@ -266,6 +281,8 @@ function buildGrid() {
       e.preventDefault();
       e.stopPropagation();
       slot.classList.remove('dragover', 'drop-file');
+      hideOverlay(); // ★ 수정: 슬롯 드롭 시에도 오버레이 숨김
+
       const files = e.dataTransfer.files;
       const slotIdxStr = e.dataTransfer.getData('text/slot-idx');
       if (files && files.length > 0) {
@@ -356,7 +373,7 @@ function updateUI() {
   countLabel.textContent = `${filled} / 20 장`;
   downloadZipBtn.disabled = filled === 0;
   applyBtn.disabled = filled === 0;
-  if (filled === 0) statusEl.textContent = ' 지금 바로 사진 파일을 이 창에 드래그해서 놓으세요!';
+  if (filled === 0) statusEl.textContent = '💡 지금 바로 사진 파일을 이 창에 드래그해서 놓으세요!';
   else if (!dirHandle) statusEl.textContent = `✅ ${filled}장 준비됨. '완료 폴더 생성'을 누르면 저장 위치를 선택할 수 있습니다.`;
   else statusEl.textContent = `✅ ${filled}장 준비됨. '완료 폴더 생성' 또는 'ZIP 다운로드' 선택.`;
 }
@@ -418,6 +435,7 @@ clearAllBtn.addEventListener('click', () => {
 applyBtn.addEventListener('click', async () => {
   const filledSlots = slots.filter(s => s !== null);
   if (!filledSlots.length) { alert('채워진 칸이 없습니다.'); return; }
+
   const newNames = new Set();
   for (let idx = 0; idx < slots.length; idx++) {
     const slot = slots[idx];
@@ -429,47 +447,104 @@ applyBtn.addEventListener('click', async () => {
     }
     newNames.add(newName.toLowerCase());
   }
+
   const completeFolderName = completeFolderInput.value.trim() || '완료';
+  const shouldDeleteOriginal = deleteOriginalCheck.checked;
+
+  // 원본 삭제 가능 여부 확인 (handle이 있는 파일만 삭제 가능)
+  const deletableCount = slots.filter(s => s && s.handle).length;
+  const nonDeletableCount = slots.filter(s => s && !s.handle).length;
+
   const summary = filledSlots.map((s) => {
     const idx = slots.indexOf(s);
     return `${s.originalName} → ${SLOT_NAMES[idx]}.${getExt(s.file.name)}`;
   }).join('\n');
+
+  let deleteWarning = '';
+  if (shouldDeleteOriginal) {
+    if (deletableCount > 0 && nonDeletableCount > 0) {
+      deleteWarning = `\n\n⚠️ 원본 삭제 체크됨:\n- ${deletableCount}개 파일은 원본이 삭제됩니다.\n- ${nonDeletableCount}개 파일은 드래그로 추가되어 원본 삭제가 불가능합니다.`;
+    } else if (deletableCount > 0) {
+      deleteWarning = `\n\n⚠️ 원본 삭제 체크됨: 완료 후 원본 파일 ${deletableCount}개가 삭제됩니다.`;
+    } else {
+      deleteWarning = `\n\n️ 원본 삭제 체크되었지만, 드래그로 추가한 파일만 있어 삭제할 원본이 없습니다.`;
+    }
+  }
+
   let targetDirHandle = dirHandle;
   if (!targetDirHandle) {
     if (!window.showDirectoryPicker) {
       alert('이 브라우저는 폴더 생성을 지원하지 않습니다. ZIP 다운로드를 이용해주세요.');
       return;
     }
-    if (!confirm(`'${completeFolderName}' 폴더를 만들 위치를 선택합니다.\n\n다음 화면에서 폴더를 선택하면, 그 폴더 안에 '${completeFolderName}' 하위 폴더가 생성됩니다.\n\n변경 내용:\n${summary}\n\n계속하시겠습니까?`)) return;
+    if (!confirm(`'${completeFolderName}' 폴더를 만들 위치를 택합니다.\n\n다음 화면에서 폴더를 택하면, 그 폴더 안에 '${completeFolderName}' 하위 폴더가 생성됩니다.\n\n변경 내용:\n${summary}${deleteWarning}\n\n계속하시겠습니까?`)) return;
     try {
       targetDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
     } catch (err) {
-      if (err.name === 'AbortError') { statusEl.textContent = '❌ 폴더 선택이 취소되었습니다.'; return; }
+      if (err.name === 'AbortError') { statusEl.textContent = '❌ 폴더 선이 취소되었습니다.'; return; }
       alert('폴더 선택 오류: ' + err.message);
       return;
     }
   } else {
-    if (!confirm(`선택된 폴더 안에 '${completeFolderName}' 폴더를 생성합니다.\n\n변경 내용:\n${summary}\n\n계속하시겠습니까?\n(원본 파일은 변경되지 않습니다)`)) return;
+    if (!confirm(`택된 폴더 안에 '${completeFolderName}' 폴더를 생성합니다.\n\n변경 내용:\n${summary}${deleteWarning}\n\n계속하시겠습니까?`)) return;
   }
+
   applyBtn.disabled = true;
   statusEl.textContent = `📁 '${completeFolderName}' 폴더 생성 중...`;
+
   try {
+    // 1단계: 완료 폴더 생성
     const completeDirHandle = await targetDirHandle.getDirectoryHandle(completeFolderName, { create: true });
-    let copiedCount = 0;
+
+    // 2단계: 모든 파일 내용을 메모리에 읽기 (안전성)
+    const fileContents = [];
     for (let idx = 0; idx < slots.length; idx++) {
       const slot = slots[idx];
       if (!slot) continue;
       const ext = getExt(slot.file.name);
       const newName = `${SLOT_NAMES[idx]}.${ext}`;
-      statusEl.textContent = `📝 ${newName} 저장 중... (${copiedCount + 1}/${filledSlots.length})`;
+      statusEl.textContent = `📖 ${slot.originalName} 읽는 중...`;
       const buf = await slot.file.arrayBuffer();
-      const newFileHandle = await completeDirHandle.getFileHandle(newName, { create: true });
-      const writable = await newFileHandle.createWritable();
-      await writable.write(buf);
-      await writable.close();
-      copiedCount++;
+      fileContents.push({ buf, newName, handle: slot.handle, originalName: slot.originalName });
     }
-    statusEl.textContent = `✅ 완료! '${completeFolderName}' 폴더에 ${copiedCount}개 파일이 저장되었습니다.`;
+
+    // 3단계: 완료 폴더에 파일 저장
+    for (let i = 0; i < fileContents.length; i++) {
+      const fc = fileContents[i];
+      statusEl.textContent = `📝 ${fc.newName} 저장 중... (${i + 1}/${fileContents.length})`;
+      const newFileHandle = await completeDirHandle.getFileHandle(fc.newName, { create: true });
+      const writable = await newFileHandle.createWritable();
+      await writable.write(fc.buf);
+      await writable.close();
+    }
+
+    // 4단계: 원본 파일 삭제 (체크된 경우 + handle이 있는 경우만)
+    let deletedCount = 0;
+    let skippedCount = 0;
+    if (shouldDeleteOriginal) {
+      for (const fc of fileContents) {
+        if (fc.handle) {
+          try {
+            await targetDirHandle.removeEntry(fc.originalName);
+            deletedCount++;
+          } catch (err) {
+            console.warn('원본 삭제 실:', fc.originalName, err);
+            skippedCount++;
+          }
+        } else {
+          skippedCount++;
+        }
+      }
+    }
+
+    let resultMsg = `✅ 완료! '${completeFolderName}' 폴더에 ${fileContents.length}개 파일이 저장되었습니다.`;
+    if (shouldDeleteOriginal) {
+      resultMsg += `\n️ 원본 ${deletedCount}개 삭제됨`;
+      if (skippedCount > 0) resultMsg += `, ${skippedCount}개는 드래그 추가 파일이라 삭제되지 않음`;
+    }
+    statusEl.textContent = resultMsg;
+    alert(resultMsg);
+
   } catch (err) {
     alert('오류 발생: ' + err.message);
     statusEl.textContent = '❌ 오류가 발생했습니다.';
@@ -493,7 +568,7 @@ downloadZipBtn.addEventListener('click', async () => {
     });
   }
   downloadZipBtn.disabled = true;
-  statusEl.textContent = ' ZIP 파일 만드는 중...';
+  statusEl.textContent = '📦 ZIP 파일 만드는 중...';
   try {
     const zip = new JSZip();
     for (let idx = 0; idx < slots.length; idx++) {
